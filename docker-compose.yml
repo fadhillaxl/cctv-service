@@ -1,0 +1,51 @@
+services:
+  ffmpeg-cam1:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    container_name: cctv-cam1
+    restart: always
+    volumes:
+      - hls_data:/output
+    entrypoint: /bin/sh -c
+    command: >
+      "mkdir -p /output/cam1 &&
+      ffmpeg -fflags nobuffer -rtsp_transport tcp
+      -i '${RTSP_CAM1}'
+      -c:v copy -c:a aac
+      -hls_time 1 -hls_list_size 3 -hls_flags delete_segments
+      -f hls /output/cam1/stream.m3u8"
+
+  ffmpeg-cam2:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    container_name: cctv-cam2
+    restart: always
+    volumes:
+      - hls_data:/output
+    entrypoint: /bin/sh -c
+    command: >
+      "mkdir -p /output/cam2 &&
+      ffmpeg -fflags nobuffer -rtsp_transport tcp
+      -i '${RTSP_CAM2}'
+      -c:v copy -c:a aac
+      -hls_time 1 -hls_list_size 3 -hls_flags delete_segments
+      -f hls /output/cam2/stream.m3u8"
+
+  hls-server:
+    image: nginx:alpine
+    container_name: cctv-hls-server
+    restart: always
+    ports:
+      - "8080:8080"
+    volumes:
+      - hls_data:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ffmpeg-cam1
+      - ffmpeg-cam2
+
+volumes:
+  hls_data:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=256m
